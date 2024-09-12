@@ -89,7 +89,7 @@ thread_init (void)
 {
   ASSERT (intr_get_level () == INTR_OFF);
 
-  lock_init (&tid_lock);
+  lock_init (&tid_lock); 
   list_init (&ready_list);
   list_init (&all_list);
 
@@ -202,6 +202,42 @@ thread_create (const char *name, int priority,
   thread_unblock (t);
 
   return tid;
+}
+
+/* 
+Functions similarly to thread_create() but when called,
+creates a new thread, allocates memory, and before being added to
+ready-list prints all non-idle threads and the name of the lowest priority
+thread
+number of threads: #
+thread with lowest priorty: #
+*/
+tid_t
+thread_create_report(const char *name, int priority, thread_func *function, void *aux) {
+struct list_elem *e;
+int count = 0;
+int maxPriority = 10000;
+char threadName[] = "";
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+       e = list_next (e))
+    {
+      struct thread *t = list_entry (e, struct thread, allelem);
+      if (t != idle_thread) {
+        count++;
+      }
+      if (t->priority < maxPriority) {
+        maxPriority = t->priority;
+        strcpy(threadName, t->name);
+      }
+    }
+thread_create(*name, priority, *function, aux);
+printf("number of threads: %d",count);
+printf("thread with lowest priorty: %s",threadName);
+
+
+//thread_get_priority()
+//thread_name()
+//cur->status != "thread status"
 }
 
 /* Puts the current thread to sleep.  It will not be scheduled
@@ -556,7 +592,7 @@ schedule (void)
   struct thread *next = next_thread_to_run ();
   struct thread *prev = NULL;
 
-  ASSERT (intr_get_level () == INTR_OFF);
+  ASSERT (intr_vel () == INTR_OFF);
   ASSERT (cur->status != THREAD_RUNNING);
   ASSERT (is_thread (next));
 
