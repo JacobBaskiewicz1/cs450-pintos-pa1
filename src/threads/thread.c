@@ -215,7 +215,7 @@ thread with lowest priorty: #
 tid_t
 thread_create_report(const char *name, int priority, thread_func *function, void *aux) {
   struct list_elem *e;
-  int count = 1;
+  int count = 0;
   int minPriority = 10000;
   char threadName[16] = "";
   struct thread *t;
@@ -230,7 +230,11 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   t = palloc_get_page (PAL_ZERO);
   if (t == NULL)
     return TID_ERROR;
-  
+
+ /* Initialize thread. */
+  init_thread (t, name, priority);
+  tid = t->tid = allocate_tid ();
+ 
 
   for (e = list_begin (&all_list); e != list_end (&all_list);
       e = list_next (e))
@@ -240,16 +244,14 @@ thread_create_report(const char *name, int priority, thread_func *function, void
         count++;
       }
       if (tCt->priority < minPriority) {
+        minPriority = tCt->priority;
         strlcpy(threadName, tCt->name, sizeof(threadName)-1);
       }
     }
   printf("number of threads: %d\n",count);
   printf("thread with lowest priorty: %s\n",threadName);
   
-   /* Initialize thread. */
-  init_thread (t, name, priority);
-  tid = t->tid = allocate_tid ();
- 
+  
 
   /* Stack frame for kernel_thread(). */
   kf = alloc_frame (t, sizeof *kf);
