@@ -218,21 +218,55 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   int count = 0;
   int maxPriority = 10000;
   char threadName[16] = "";
+    struct thread *t;
+  struct kernel_thread_frame *kf;
+  struct switch_entry_frame *ef;
+  struct switch_threads_frame *sf;
+  tid_t tid;
+
+  ASSERT (function != NULL);
+
+  /* Allocate thread. */
+  t = palloc_get_page (PAL_ZERO);
+  if (t == NULL)
+    return TID_ERROR;
   tid_t tid = thread_create(name, priority, function, aux);
   for (e = list_begin (&all_list); e != list_end (&all_list);
       e = list_next (e))
     {
-      struct thread *t = list_entry (e, struct thread, allelem);
-      if (t != idle_thread) {
+      struct thread *tCt = list_entry (e, struct thread, allelem);
+      if (tCt != idle_thread) {
         count++;
       }
-      if (t->priority < maxPriority) {
-        //threadName[16] = copyString(t->name);
-        strlcpy(threadName, t->name, sizeof(threadName)-1);
+      if (tCt->priority < maxPriority) {
+        strlcpy(threadName, tCt->name, sizeof(threadName)-1);
       }
     }
   printf("number of threads: %d\n",count);
   printf("thread with lowest priorty: %s\n",threadName);
+  
+   /* Initialize thread. */
+  init_thread (t, name, priority);
+  tid = t->tid = allocate_tid ();
+
+  /* Stack frame for kernel_thread(). */
+  kf = alloc_frame (t, sizeof *kf);
+  kf->eip = NULL;
+  kf->function = function;
+  kf->aux = aux;
+
+  /* Stack frame for switch_entry(). */
+  ef = alloc_frame (t, sizeof *ef);
+  ef->eip = (void (*) (void)) kernel_thread;
+
+  /* Stack frame for switch_threads(). */
+  sf = alloc_frame (t, sizeof *sf);
+  sf->eip = switch_entry;
+  sf->ebp = 0;
+
+  /* Add to run queue. */
+  thread_unblock (t);
+
   return tid;
 }
 
