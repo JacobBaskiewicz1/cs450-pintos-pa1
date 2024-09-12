@@ -227,7 +227,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
       }
       if (t->priority < maxPriority) {
         //threadName[16] = copyString(t->name);
-        strlcpy(*threadName, *t->name, sizeof(threadName)-1);
+        strlcpy(threadName, t->name, sizeof(threadName)-1);
       }
     }
   printf("number of threads: %d\n",count);
