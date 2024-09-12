@@ -249,7 +249,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
       }
     }
   printf("number of threads: %d\n",count);
-  printf("thread with lowest priorty: %s\n",threadName);
+  printf("thread with lowest priority: %s\n",threadName);
   
   
 
