@@ -214,12 +214,12 @@ thread with lowest priorty: #
 */
 tid_t
 thread_create_report(const char *name, int priority, thread_func *function, void *aux) {
-struct list_elem *e;
-int count = 0;
-int maxPriority = 10000;
-char threadName[16] = "";
+  struct list_elem *e;
+  int count = 0;
+  int maxPriority = 10000;
+  char threadName[16] = "";
   for (e = list_begin (&all_list); e != list_end (&all_list);
-       e = list_next (e))
+      e = list_next (e))
     {
       struct thread *t = list_entry (e, struct thread, allelem);
       if (t != idle_thread) {
@@ -227,20 +227,18 @@ char threadName[16] = "";
       }
       if (t->priority < maxPriority) {
         maxPriority = t->priority;
-        for(int i=0; i<size(threadName); i++){
-          threadName[i] = t->name[i];
-        }
+        strncpy(threadName, t->name, sizeof(threadName) -1);
       }
     }
-thread_create(name, priority, function, aux);
-printf("number of threads: %d",count);
-printf("thread with lowest priorty: %s",threadName);
-
+  printf("number of threads: %d\n",count);
+  printf("thread with lowest priorty: %s\n",threadName);
+  tid_t tid = thread_create(name, priority, function, aux);
+  return tid;
+}
 
 //thread_get_priority()
 //thread_name()
 //cur->status != "thread status"
-}
 
 /* Puts the current thread to sleep.  It will not be scheduled
    again until awoken by thread_unblock().
