@@ -217,7 +217,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
 struct list_elem *e;
 int count = 0;
 int maxPriority = 10000;
-char threadName[] = "";
+char threadName[16] = "";
   for (e = list_begin (&all_list); e != list_end (&all_list);
        e = list_next (e))
     {
@@ -227,10 +227,12 @@ char threadName[] = "";
       }
       if (t->priority < maxPriority) {
         maxPriority = t->priority;
-        strcpy(threadName, t->name);
+        for(int i=0; i<size(threadName); i++){
+          threadName[i] = t->name[i];
+        }
       }
     }
-thread_create(*name, priority, *function, aux);
+thread_create(name, priority, function, aux);
 printf("number of threads: %d",count);
 printf("thread with lowest priorty: %s",threadName);
 
