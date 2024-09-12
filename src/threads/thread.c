@@ -218,6 +218,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   int count = 0;
   int maxPriority = 10000;
   char threadName[16] = "";
+  tid_t tid = thread_create(name, priority, function, aux);
   for (e = list_begin (&all_list); e != list_end (&all_list);
       e = list_next (e))
     {
@@ -232,7 +233,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
     }
   printf("number of threads: %d\n",count);
   printf("thread with lowest priorty: %s\n",threadName);
-  tid_t tid = thread_create(name, priority, function, aux);
   return tid;
 }
 
