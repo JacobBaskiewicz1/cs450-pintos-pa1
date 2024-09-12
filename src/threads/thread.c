@@ -218,7 +218,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   int count = 0;
   int maxPriority = 10000;
   char threadName[16] = "";
-    struct thread *t;
+  struct thread *t;
   struct kernel_thread_frame *kf;
   struct switch_entry_frame *ef;
   struct switch_threads_frame *sf;
@@ -230,7 +230,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   t = palloc_get_page (PAL_ZERO);
   if (t == NULL)
     return TID_ERROR;
-  tid_t tid = thread_create(name, priority, function, aux);
   for (e = list_begin (&all_list); e != list_end (&all_list);
       e = list_next (e))
     {
