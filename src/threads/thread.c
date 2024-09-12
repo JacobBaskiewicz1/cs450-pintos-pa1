@@ -216,7 +216,7 @@ tid_t
 thread_create_report(const char *name, int priority, thread_func *function, void *aux) {
   struct list_elem *e;
   int count = 0;
-  int minPriority = 10000;
+  int minPriority = 63;
   char threadName[16] = "";
   struct thread *t;
   struct kernel_thread_frame *kf;
@@ -243,7 +243,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
       if (tCt != idle_thread) {
         count++;
       }
-      if (tCt->priority < minPriority) {
+      if ((tCt->priority < minPriority) && (tCt != idle_thread)) {
         minPriority = tCt->priority;
         strlcpy(threadName, tCt->name, sizeof(threadName)-1);
       }
