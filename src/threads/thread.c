@@ -171,6 +171,8 @@ thread_create (const char *name, int priority,
   struct switch_entry_frame *ef;
   struct switch_threads_frame *sf;
   tid_t tid;
+  int maxPriority = PRI_MIN;
+  struct list_elem *e;
 
   ASSERT (function != NULL);
 
@@ -199,19 +201,26 @@ thread_create (const char *name, int priority,
   sf->ebp = 0;
 
 
-
-  if (t->priority > thread_get_priority) {
-    thread_unblock (t);
-  } else {
-    struct thread *t_old = thread_current ();
+/*
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+      e = list_next (e)) {
+        struct thread *tCt = list_entry (e, struct thread, allelem);
+          if (tCt->priority > maxPriority) {
+            maxPriority = tCt->priority;
+          }
+      }
+  if (t->priority > maxPriority) {
     thread_unblock(t);
     thread_yield();
-    thread_unblock(t_old);
+  } else {
+    thread_unblock(t);
+  }*/
+
+  thread_unblock(t);
+  if (t->priority > thread_get_priority()) {
+    thread_yield();
   }
-
   
-  /* Add to run queue. */
-
   return tid;
 }
 
@@ -281,7 +290,7 @@ thread_create_report(const char *name, int priority, thread_func *function, void
 
   /* Add to run queue. */
   thread_unblock (t);
-
+  
   return tid;
 }
 
@@ -307,7 +316,6 @@ thread_block (void)
   thread_current ()->status = THREAD_BLOCKED;
   schedule ();
 }
-
 /* Transitions a blocked thread T to the ready-to-run state.
    This is an error if T is not blocked.  (Use thread_yield() to
    make the running thread ready.)
@@ -326,9 +334,46 @@ thread_unblock (struct thread *t)
   old_level = intr_disable ();
   ASSERT (t->status == THREAD_BLOCKED);
   list_push_back (&ready_list, &t->elem);
+
   t->status = THREAD_READY;
   intr_set_level (old_level);
+  sort_ready_list_by_priority();
 }
+
+/* thread_list_sort() {
+  struct list_elem *e;
+  struct list *temp = &all_list;
+  int maxPriority = PRI_MIN;
+  int prevHighest = PRI_MAX;
+  int min = PRI_MAX;
+
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+      e = list_next (e))
+    {
+      struct thread *tCt = list_entry (e, struct thread, allelem);
+
+     
+      
+    }
+} */
+
+bool
+thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
+{
+  const struct thread *thread_a = list_entry (a, struct thread, elem);
+  const struct thread *thread_b = list_entry (b, struct thread, elem);
+
+  /* Compare threads by priority (higher priority comes first). */
+  return thread_a->priority > thread_b->priority;
+}
+
+/* Sorts the ready_list by thread priority. */
+void
+sort_ready_list_by_priority (void)
+{
+  list_sort (&ready_list, thread_priority_compare, NULL);
+}
+
 
 /* Returns the name of the running thread. */
 const char *
