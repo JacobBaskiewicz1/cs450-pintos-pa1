@@ -191,15 +191,26 @@ thread_create (const char *name, int priority,
 
   /* Stack frame for switch_entry(). */
   ef = alloc_frame (t, sizeof *ef);
-  ef->eip = (void (*) (void)) kernel_thread;
+  ef->eip = (void(*) (void)) kernel_thread;
 
   /* Stack frame for switch_threads(). */
   sf = alloc_frame (t, sizeof *sf);
   sf->eip = switch_entry;
   sf->ebp = 0;
 
+
+
+  if (t->priority > thread_get_priority) {
+    thread_unblock (t);
+  } else {
+    struct thread *t_old = thread_current ();
+    thread_unblock(t);
+    thread_yield();
+    thread_unblock(t_old);
+  }
+
+  
   /* Add to run queue. */
-  thread_unblock (t);
 
   return tid;
 }
@@ -277,6 +288,9 @@ thread_create_report(const char *name, int priority, thread_func *function, void
 //thread_get_priority()
 //thread_name()
 //cur->status != "thread status"
+
+
+
 
 /* Puts the current thread to sleep.  It will not be scheduled
    again until awoken by thread_unblock().

@@ -3,7 +3,7 @@
 # Test names.
 
 # choose between 1/2/3 for PA1_1, PA1_2, PA1_3
-TEST_LEVEL = 1
+TEST_LEVEL = 2
 
 # PA1_1 tests
 ifeq ($(TEST_LEVEL), 1)
