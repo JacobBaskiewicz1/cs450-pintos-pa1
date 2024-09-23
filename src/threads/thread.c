@@ -200,12 +200,9 @@ thread_create (const char *name, int priority,
   sf->eip = switch_entry;
   sf->ebp = 0;
 
-  thread_unblock(t);
-  // if the new thread has a higher priority than current running thread, yield it
-  if (t->priority > thread_get_priority()) {
-    thread_yield();
-  }
-  
+  /* Add to run queue. */
+  thread_unblock (t);
+
   return tid;
 }
 
