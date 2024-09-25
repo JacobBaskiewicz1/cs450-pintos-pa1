@@ -26,4 +26,10 @@ void timer_ndelay (int64_t nanoseconds);
 
 void timer_print_stats (void);
 
+void sort_timer_list_by_time (struct thread *t);
+
+bool timer_compare_time (struct list_elem *, struct list_elem *);
+
+void timer_check_start(void);
+
 #endif /* devices/timer.h */

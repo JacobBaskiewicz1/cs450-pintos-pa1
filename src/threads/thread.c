@@ -171,8 +171,8 @@ thread_create (const char *name, int priority,
   struct switch_entry_frame *ef;
   struct switch_threads_frame *sf;
   tid_t tid;
-  int maxPriority = PRI_MIN;
-  struct list_elem *e;
+  //int maxPriority = PRI_MIN;
+  //struct list_elem *e;
 
   ASSERT (function != NULL);
 
@@ -324,7 +324,6 @@ thread_unblock (struct thread *t)
   
   t->status = THREAD_READY;
   intr_set_level (old_level);
- 
 }
 
 //compare

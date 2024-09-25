@@ -99,13 +99,54 @@ timer_sleep (int64_t ticks)
   ASSERT (intr_get_level () == INTR_ON);
   while (timer_elapsed (start) < ticks) 
     thread_yield (); */
+
+  int64_t start = timer_ticks ();
+
+  // the tick number to release sleeping timer
+  // at current tick count + ticks to wait = tick to unblock
+  int64_t remaining_ticks = ticks + start;
+    
+  // turns on interrupts
+  ASSERT (intr_get_level () == INTR_ON);
+
+  // gescurrent unning hreay
+  struct thread *t = thread_current();
+  t->release_ticks = remaining_ticks;
   
-  struct thread *t;
-  
-  list_insert_ordered (&sleeping, &t, thread_priority_compare, 0);
-  
-  // we found real_time_sleep maybe use this to sleep for # seconds for timer ticks for each timer?
-  
+  // order sleeping list by when to release
+  sort_timer_list_by_time(t);
+
+  // blocks the thread
+  thread_block();
+
+  // checks to see if any timers are ready to start
+  timer_check_start();
+}
+
+void sort_timer_list_by_time (struct thread *t) {
+  list_insert_ordered (&sleeping, &t->elem, timer_compare_time, 0);
+}
+
+void
+timer_check_start(void) {
+  struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
+    // check the sleeping list to see whether to release timer or not
+  if (t->release_ticks >= ticks) {
+    list_pop_front(&sleeping);
+    thread_unblock(t);
+  }
+  return;
+}
+
+//compare
+bool
+timer_compare_time (struct list_elem *a, struct list_elem *b)
+{
+  struct thread *thread_a = list_entry (a, struct thread, elem);
+  struct thread *thread_b = list_entry (b, struct thread, elem);
+
+  /* Compare ticks*/
+  return thread_a->release_ticks < thread_b->release_ticks;
 }
 
 /* Sleeps for approximately MS milliseconds.  Interrupts must be
