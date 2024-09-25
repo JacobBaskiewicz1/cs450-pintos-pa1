@@ -140,6 +140,6 @@ int thread_get_recent_cpu (void);
 int thread_get_load_avg (void);
 
 bool thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
-void sort_ready_list_by_priority (void);
+void sort_ready_list_by_priority (struct thread *t);
 
 #endif /* threads/thread.h */

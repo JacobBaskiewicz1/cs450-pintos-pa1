@@ -200,23 +200,8 @@ thread_create (const char *name, int priority,
   sf->eip = switch_entry;
   sf->ebp = 0;
 
-
-/*
-  for (e = list_begin (&all_list); e != list_end (&all_list);
-      e = list_next (e)) {
-        struct thread *tCt = list_entry (e, struct thread, allelem);
-          if (tCt->priority > maxPriority) {
-            maxPriority = tCt->priority;
-          }
-      }
-  if (t->priority > maxPriority) {
-    thread_unblock(t);
-    thread_yield();
-  } else {
-    thread_unblock(t);
-  }*/
-
   thread_unblock(t);
+  // if the new thread has a higher priority than current running thread, yield it
   if (t->priority > thread_get_priority()) {
     thread_yield();
   }
@@ -333,30 +318,16 @@ thread_unblock (struct thread *t)
 
   old_level = intr_disable ();
   ASSERT (t->status == THREAD_BLOCKED);
-  list_push_back (&ready_list, &t->elem);
-
+  //list_push_back (&ready_list, &t->elem);
+  
+  sort_ready_list_by_priority(t);
+  
   t->status = THREAD_READY;
   intr_set_level (old_level);
-  sort_ready_list_by_priority();
+ 
 }
 
-/* thread_list_sort() {
-  struct list_elem *e;
-  struct list *temp = &all_list;
-  int maxPriority = PRI_MIN;
-  int prevHighest = PRI_MAX;
-  int min = PRI_MAX;
-
-  for (e = list_begin (&all_list); e != list_end (&all_list);
-      e = list_next (e))
-    {
-      struct thread *tCt = list_entry (e, struct thread, allelem);
-
-     
-      
-    }
-} */
-
+//compare
 bool
 thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
 {
@@ -369,9 +340,9 @@ thread_priority_compare (const struct list_elem *a, const struct list_elem *b, v
 
 /* Sorts the ready_list by thread priority. */
 void
-sort_ready_list_by_priority (void)
+sort_ready_list_by_priority (struct thread *t)
 {
-  list_sort (&ready_list, thread_priority_compare, NULL);
+  list_insert_ordered(&ready_list, &t->elem, thread_priority_compare, 0);
 }
 
 
@@ -441,7 +412,8 @@ thread_yield (void)
 
   old_level = intr_disable ();
   if (cur != idle_thread) 
-    list_push_back (&ready_list, &cur->elem);
+    //list_push_back (&ready_list, &cur->elem);
+    sort_ready_list_by_priority(cur);
   cur->status = THREAD_READY;
   schedule ();
   intr_set_level (old_level);
@@ -469,6 +441,7 @@ void
 thread_set_priority (int new_priority) 
 {
   thread_current ()->priority = new_priority;
+  thread_yield();
 }
 
 /* Returns the current thread's priority. */
