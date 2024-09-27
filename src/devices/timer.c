@@ -96,9 +96,9 @@ timer_elapsed (int64_t then)
 void
 timer_sleep (int64_t ticks) 
 {
-  if (ticks < 0)
+  if (ticks <= 0)
   { 
-   ticks = 0;
+   return;
   }
   /*
   int64_t start = timer_ticks ();
@@ -110,18 +110,21 @@ timer_sleep (int64_t ticks)
   //int64_t start = timer_ticks ();
   // the tick number to release sleeping timer
   // at current tick count + ticks to wait = tick to unblock
-  int64_t remaining_ticks = ticks + timer_ticks ();
+  int64_t remaining_ticks = ticks + timer_ticks();
   // turns on interrupts
   ASSERT (intr_get_level () == INTR_ON);
+
   // gets current running thread
   struct thread *t = thread_current();
   t->release_ticks = remaining_ticks; 
-  // order sleeping list by when to release
-  sort_timer_list_by_time(t);
-  
+
   // blocks the thread and turns off interrupts temporarily
   enum intr_level old_level;
   old_level = intr_disable ();
+  
+  // order sleeping list by when to release
+  sort_timer_list_by_time(t);
+
   thread_block();
   intr_set_level (old_level);
 }
@@ -134,16 +137,15 @@ void
 timer_check_start(void) {
   // check the sleeping list to see whether to release timer or not
   // if sleeping list empty, return
-  while (true) {
-    if (list_empty(&sleeping)){
-      return;
-    }
+  while (!list_empty(&sleeping)) {
+    //make thread each loop 
     struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
+    //wakes up ALL threads that are at a certain release time
     if (t->release_ticks <= timer_ticks ()) {
       list_pop_front(&sleeping);
       thread_unblock(t);
-      return;
-    } else {
+    } 
+    else {
       return;
     }
   }
