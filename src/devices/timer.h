@@ -3,6 +3,8 @@
 
 #include <round.h>
 #include <stdint.h>
+#include <list.h>
+#include "threads/thread.h"
 
 /* Number of timer interrupts per second. */
 #define TIMER_FREQ 100
@@ -14,6 +16,9 @@ int64_t timer_ticks (void);
 int64_t timer_elapsed (int64_t);
 
 /* Sleep and yield the CPU to other threads. */
+
+bool timer_compare_time(const struct list_elem *, const struct list_elem *, void *);
+
 void timer_sleep (int64_t ticks);
 void timer_msleep (int64_t milliseconds);
 void timer_usleep (int64_t microseconds);
@@ -27,8 +32,6 @@ void timer_ndelay (int64_t nanoseconds);
 void timer_print_stats (void);
 
 void sort_timer_list_by_time (struct thread *t);
-
-bool timer_compare_time (struct list_elem *, struct list_elem *);
 
 void timer_check_start(void);
 

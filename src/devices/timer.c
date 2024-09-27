@@ -3,10 +3,12 @@
 #include <inttypes.h>
 #include <round.h>
 #include <stdio.h>
+#include <list.h>
 #include "devices/pit.h"
 #include "threads/interrupt.h"
 #include "threads/synch.h"
 #include "threads/thread.h"
+#include "timer.h"
   
 /* See [8254] for hardware details of the 8254 timer chip. */
 
@@ -94,59 +96,66 @@ timer_elapsed (int64_t then)
 void
 timer_sleep (int64_t ticks) 
 {
-  /* int64_t start = timer_ticks ();
+  if (ticks < 0)
+  { 
+   ticks = 0;
+  }
+  /*
+  int64_t start = timer_ticks ();
 
   ASSERT (intr_get_level () == INTR_ON);
   while (timer_elapsed (start) < ticks) 
-    thread_yield (); */
-
-  int64_t start = timer_ticks ();
-
+    thread_yield (); 
+*/
+  //int64_t start = timer_ticks ();
   // the tick number to release sleeping timer
   // at current tick count + ticks to wait = tick to unblock
-  int64_t remaining_ticks = ticks + start;
-    
+  int64_t remaining_ticks = ticks + timer_ticks ();
   // turns on interrupts
   ASSERT (intr_get_level () == INTR_ON);
-
-  // gescurrent unning hreay
+  // gets current running thread
   struct thread *t = thread_current();
-  t->release_ticks = remaining_ticks;
-  
+  t->release_ticks = remaining_ticks; 
   // order sleeping list by when to release
   sort_timer_list_by_time(t);
-
-  // blocks the thread
+  
+  // blocks the thread and turns off interrupts temporarily
+  enum intr_level old_level;
+  old_level = intr_disable ();
   thread_block();
-
-  // checks to see if any timers are ready to start
-  timer_check_start();
+  intr_set_level (old_level);
 }
 
 void sort_timer_list_by_time (struct thread *t) {
-  list_insert_ordered (&sleeping, &t->elem, timer_compare_time, 0);
+  list_insert_ordered (&sleeping, &t->elem, timer_compare_time, NULL);
 }
 
 void
 timer_check_start(void) {
-  struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
-    // check the sleeping list to see whether to release timer or not
-  if (t->release_ticks >= ticks) {
-    list_pop_front(&sleeping);
-    thread_unblock(t);
+  // check the sleeping list to see whether to release timer or not
+  // if sleeping list empty, return
+  while (true) {
+    if (list_empty(&sleeping)){
+      return;
+    }
+    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
+    if (t->release_ticks >= timer_ticks ()) {
+      list_pop_front(&sleeping);
+      thread_unblock(t);
+    } else {
+      return;
+    }
   }
-  return;
 }
 
-//compare
-bool
-timer_compare_time (struct list_elem *a, struct list_elem *b)
+//compare 
+bool timer_compare_time (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
 {
-  struct thread *thread_a = list_entry (a, struct thread, elem);
-  struct thread *thread_b = list_entry (b, struct thread, elem);
+  struct thread *t1 = list_entry (a, struct thread, elem);
+  struct thread *t2 = list_entry (b, struct thread, elem);
 
-  /* Compare ticks*/
-  return thread_a->release_ticks < thread_b->release_ticks;
+  //Compare ticks
+  return (t1->release_ticks < t2->release_ticks);
 }
 
 /* Sleeps for approximately MS milliseconds.  Interrupts must be
@@ -218,12 +227,14 @@ timer_print_stats (void)
 {
   printf ("Timer: %"PRId64" ticks\n", timer_ticks ());
 }
-
+
 /* Timer interrupt handler. */
 static void
 timer_interrupt (struct intr_frame *args UNUSED)
 {
   ticks++;
+  // checks to see if we should start the timer
+  timer_check_start();
   thread_tick ();
 }
 
