@@ -139,9 +139,10 @@ timer_check_start(void) {
       return;
     }
     struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
-    if (t->release_ticks >= timer_ticks ()) {
+    if (t->release_ticks <= timer_ticks ()) {
       list_pop_front(&sleeping);
       thread_unblock(t);
+      return;
     } else {
       return;
     }
