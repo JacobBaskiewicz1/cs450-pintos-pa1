@@ -147,15 +147,16 @@ void
 timer_check_start(void) {
   // check the sleeping list to see whether to release timer or not
   // if sleeping list empty, return
-  while (!list_empty(&sleeping)) {
-    //make thread each loop 
-    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem); 
-    //wakes up ALL threads that are at a certain release time
+  while (true) {
+    if (list_empty(&sleeping)){
+      return;
+    }
+    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
     if (t->release_ticks <= timer_ticks ()) {
       list_pop_front(&sleeping);
       thread_unblock(t);
-    }  
-    else {
+      return;
+    } else {
       return;
     }
   }
