@@ -17,10 +17,10 @@ enum thread_status
 /* Thread identifier type.
    You can redefine this to whatever type you like. */
 typedef int tid_t;
-#define TID_ERROR ((tid_t) -1)          /* Error value for tid_t. */
+#define TID_ERROR ((tid_t) -1)          /* Error value for tid_t. */ 
 
 /* Thread priorities. */
-#define PRI_MIN 0                       /* Lowest priority. */
+#define PRI_MIN 0                       /* Lowest priority. */ 
 #define PRI_DEFAULT 31                  /* Default priority. */
 #define PRI_MAX 63                      /* Highest priority. */
 
@@ -142,5 +142,6 @@ int thread_get_load_avg (void);
 
 bool thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
 void sort_ready_list_by_priority (struct thread *t);
+void sort_all_list_by_priority (struct thread *t);
 
 #endif /* threads/thread.h */

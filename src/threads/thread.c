@@ -57,9 +57,9 @@ static unsigned thread_ticks;   /* # of timer ticks since last yield. */
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "-o mlfqs". */
-bool thread_mlfqs;
+bool thread_mlfqs; 
 
-static void kernel_thread (thread_func *, void *aux);
+static void kernel_thread (thread_func *, void *aux); 
 
 static void idle (void *aux UNUSED);
 static struct thread *running_thread (void);
@@ -344,6 +344,12 @@ sort_ready_list_by_priority (struct thread *t)
   list_insert_ordered(&ready_list, &t->elem, thread_priority_compare, 0);
 }
 
+void
+sort_all_list_by_priority (struct thread *t)
+{
+  list_insert_ordered(&all_list, &t->elem, thread_priority_compare, 0);
+}
+
 
 /* Returns the name of the running thread. */
 const char *
@@ -596,10 +602,36 @@ alloc_frame (struct thread *t, size_t size)
 static struct thread *
 next_thread_to_run (void) 
 {
+  struct list_elem *e;
+  /*int highestPriority = 0;
+  struct thread *first_thread = NULL;
   if (list_empty (&ready_list))
-    return idle_thread;
-  else
-    return list_entry (list_pop_front (&ready_list), struct thread, elem);
+  {
+    // find all idle threads and add sorted to waiting list
+    for (e = list_begin (&all_list); e != list_end (&all_list);
+      e = list_next (e)) {
+      struct thread *tCt = list_entry (e, struct thread, allelem);
+      if (tCt == idle_thread) {
+        sort_all_list_by_priority(tCt);
+      }
+    }
+    if (!list_empty(&all_list)) {
+      struct list_elem *first_elem = list_begin(&all_list);
+      first_thread = list_entry(first_elem, struct thread, allelem);
+    }
+    idle_thread = first_thread;
+    // return top of waiting list which will have the highest priority
+    return idle_thread; */
+
+    if (!list_empty (&ready_list))
+    {
+      return list_entry(list_pop_front (&ready_list), struct thread, elem);
+    }
+    else
+    {
+      return idle_thread;
+  }
+
 }
 
 /* Completes a thread switch by activating the new thread's page

@@ -11,7 +11,7 @@
 #include "timer.h"
   
 /* See [8254] for hardware details of the 8254 timer chip. */
-
+ 
 #if TIMER_FREQ < 19
 #error 8254 timer requires TIMER_FREQ >= 19
 #endif
@@ -35,6 +35,14 @@ static void real_time_delay (int64_t num, int32_t denom);
 // list for sleeping
 static struct list sleeping;
 
+/* List of processes in THREAD_READY state, that is, processes
+   that are ready to run but not actually running. */
+static struct list ready_list;
+
+/* List of all processes.  Processes are added to this list
+   when they are first scheduled and removed when they exit. */
+static struct list all_list;
+
 /* Sets up the timer to interrupt TIMER_FREQ times per second,
    and registers the corresponding interrupt. */
 void
@@ -44,6 +52,8 @@ timer_init (void)
   intr_register_ext (0x20, timer_interrupt, "8254 Timer");
   // initializes sleeping list
   list_init (&sleeping);
+  list_init (&ready_list);
+  list_init (&all_list);
 }
 
 /* Calibrates loops_per_tick, used to implement brief delays. */
@@ -139,12 +149,12 @@ timer_check_start(void) {
   // if sleeping list empty, return
   while (!list_empty(&sleeping)) {
     //make thread each loop 
-    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
+    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem); 
     //wakes up ALL threads that are at a certain release time
     if (t->release_ticks <= timer_ticks ()) {
       list_pop_front(&sleeping);
       thread_unblock(t);
-    } 
+    }  
     else {
       return;
     }
