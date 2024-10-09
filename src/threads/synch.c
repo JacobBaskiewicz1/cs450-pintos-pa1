@@ -241,9 +241,8 @@ lock_release (struct lock *lock)
 }
 
 /* Returns true if the current thread holds LOCK, false
-   otherwise.  (Note that testing whether some other thread holds
-   a lock would be racy.) */
-bool
+   otherwise.  (Note that testing whether some other th
+bool */
 lock_held_by_current_thread (const struct lock *lock) 
 {
   ASSERT (lock != NULL);
