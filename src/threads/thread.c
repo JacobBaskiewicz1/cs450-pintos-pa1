@@ -344,12 +344,6 @@ sort_ready_list_by_priority (struct thread *t)
   list_insert_ordered(&ready_list, &t->elem, thread_priority_compare, 0);
 }
 
-void
-sort_all_list_by_priority (struct thread *t)
-{
-  list_insert_ordered(&all_list, &t->elem, thread_priority_compare, 0);
-}
-
 
 /* Returns the name of the running thread. */
 const char *
@@ -447,6 +441,19 @@ thread_set_priority (int new_priority)
 {
   thread_current ()->priority = new_priority;
   thread_yield();
+
+  // if current threads priority is higher than previous threads priority -> donate some priority
+
+  // 
+
+}
+
+// donate priority method
+void
+donate_priority(void) {
+  struct thread *ct = thread_current(); // get current thread
+  struct lock *cl = 
+
 }
 
 /* Returns the current thread's priority. */
