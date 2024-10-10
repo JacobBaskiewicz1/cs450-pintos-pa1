@@ -276,12 +276,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   return tid;
 }
 
-//thread_get_priority()
-//thread_name()
-//cur->status != "thread status"
-
-
-
 
 /* Puts the current thread to sleep.  It will not be scheduled
    again until awoken by thread_unblock().
@@ -315,7 +309,6 @@ thread_unblock (struct thread *t)
 
   old_level = intr_disable ();
   ASSERT (t->status == THREAD_BLOCKED);
-  //list_push_back (&ready_list, &t->elem);
   
   sort_ready_list_by_priority(t);
   
@@ -408,7 +401,6 @@ thread_yield (void)
 
   old_level = intr_disable ();
   if (cur != idle_thread) 
-    //list_push_back (&ready_list, &cur->elem);
     sort_ready_list_by_priority(cur);
   cur->status = THREAD_READY;
   schedule ();
@@ -448,9 +440,9 @@ thread_set_priority (int new_priority)
 // donate priority method
 void
 donate_priority(void) {
-  struct thread *ct = thread_current(); // get current thread
+  /*struct thread *ct = thread_current(); // get current thread
   struct lock *cl = 
-
+*/
 }
 
 /* Returns the current thread's priority. */
@@ -604,38 +596,13 @@ alloc_frame (struct thread *t, size_t size)
    will be in the run queue.)  If the run queue is empty, return
    idle_thread. */
 static struct thread *
-next_thread_to_run (void) 
+next_thread_to_run (void)
 {
-  struct list_elem *e;
-  /*int highestPriority = 0;
-  struct thread *first_thread = NULL;
-  if (list_empty (&ready_list))
-  {
-    // find all idle threads and add sorted to waiting list
-    for (e = list_begin (&all_list); e != list_end (&all_list);
-      e = list_next (e)) {
-      struct thread *tCt = list_entry (e, struct thread, allelem);
-      if (tCt == idle_thread) {
-        sort_all_list_by_priority(tCt);
-      }
-    }
-    if (!list_empty(&all_list)) {
-      struct list_elem *first_elem = list_begin(&all_list);
-      first_thread = list_entry(first_elem, struct thread, allelem);
-    }
-    idle_thread = first_thread;
-    // return top of waiting list which will have the highest priority
-    return idle_thread; */
-
-    if (!list_empty (&ready_list))
-    {
-      return list_entry(list_pop_front (&ready_list), struct thread, elem);
-    }
-    else
-    {
-      return idle_thread;
+  if (list_empty (&ready_list)){ 
+    return idle_thread;
+  } else { 
+    return list_entry (list_pop_front (&ready_list), struct thread, elem);
   }
-
 }
 
 /* Completes a thread switch by activating the new thread's page
