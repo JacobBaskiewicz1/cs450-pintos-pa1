@@ -3,13 +3,15 @@
 #include <inttypes.h>
 #include <round.h>
 #include <stdio.h>
+#include <list.h>
 #include "devices/pit.h"
 #include "threads/interrupt.h"
 #include "threads/synch.h"
 #include "threads/thread.h"
+#include "timer.h"
   
 /* See [8254] for hardware details of the 8254 timer chip. */
-
+ 
 #if TIMER_FREQ < 19
 #error 8254 timer requires TIMER_FREQ >= 19
 #endif
@@ -30,6 +32,17 @@ static void busy_wait (int64_t loops);
 static void real_time_sleep (int64_t num, int32_t denom);
 static void real_time_delay (int64_t num, int32_t denom);
 
+// list for sleeping
+static struct list sleeping;
+
+/* List of processes in THREAD_READY state, that is, processes
+   that are ready to run but not actually running. */
+static struct list ready_list;
+
+/* List of all processes.  Processes are added to this list
+   when they are first scheduled and removed when they exit. */
+static struct list all_list;
+
 /* Sets up the timer to interrupt TIMER_FREQ times per second,
    and registers the corresponding interrupt. */
 void
@@ -37,6 +50,10 @@ timer_init (void)
 {
   pit_configure_channel (0, 2, TIMER_FREQ);
   intr_register_ext (0x20, timer_interrupt, "8254 Timer");
+  // initializes sleeping list
+  list_init (&sleeping);
+  list_init (&ready_list);
+  list_init (&all_list);
 }
 
 /* Calibrates loops_per_tick, used to implement brief delays. */
@@ -89,11 +106,70 @@ timer_elapsed (int64_t then)
 void
 timer_sleep (int64_t ticks) 
 {
+  if (ticks <= 0)
+  { 
+   return;
+  }
+  /*
   int64_t start = timer_ticks ();
 
   ASSERT (intr_get_level () == INTR_ON);
   while (timer_elapsed (start) < ticks) 
-    thread_yield ();
+    thread_yield (); 
+*/
+  //int64_t start = timer_ticks ();
+  // the tick number to release sleeping timer
+  // at current tick count + ticks to wait = tick to unblock
+  int64_t remaining_ticks = ticks + timer_ticks();
+  // turns on interrupts
+  ASSERT (intr_get_level () == INTR_ON);
+
+  // gets current running thread
+  struct thread *t = thread_current();
+  t->release_ticks = remaining_ticks; 
+
+  // blocks the thread and turns off interrupts temporarily
+  enum intr_level old_level;
+  old_level = intr_disable ();
+  
+  // order sleeping list by when to release
+  sort_timer_list_by_time(t);
+
+  thread_block();
+  intr_set_level (old_level);
+}
+
+void sort_timer_list_by_time (struct thread *t) {
+  list_insert_ordered (&sleeping, &t->elem, timer_compare_time, NULL);
+}
+
+void
+timer_check_start(void) {
+  // check the sleeping list to see whether to release timer or not
+  // if sleeping list empty, return
+  while (true) {
+    if (list_empty(&sleeping)){
+      return;
+    }
+    struct thread *t = list_entry(list_front(&sleeping), struct thread, elem);
+    if (t->release_ticks <= timer_ticks ()) {
+      list_pop_front(&sleeping);
+      thread_unblock(t);
+      return;
+    } else {
+      return;
+    }
+  }
+}
+
+//compare 
+bool timer_compare_time (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
+{
+  struct thread *t1 = list_entry (a, struct thread, elem);
+  struct thread *t2 = list_entry (b, struct thread, elem);
+
+  //Compare ticks
+  return (t1->release_ticks < t2->release_ticks);
 }
 
 /* Sleeps for approximately MS milliseconds.  Interrupts must be
@@ -165,12 +241,14 @@ timer_print_stats (void)
 {
   printf ("Timer: %"PRId64" ticks\n", timer_ticks ());
 }
-
+
 /* Timer interrupt handler. */
 static void
 timer_interrupt (struct intr_frame *args UNUSED)
 {
   ticks++;
+  // checks to see if we should start the timer
+  timer_check_start();
   thread_tick ();
 }
 

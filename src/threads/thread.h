@@ -4,6 +4,15 @@
 #include <debug.h>
 #include <list.h>
 #include <stdint.h>
+#include "threads/flags.h"
+#include "threads/interrupt.h"
+#include "threads/intr-stubs.h"
+#include "threads/palloc.h"
+#include "threads/switch.h"
+#include "threads/synch.h"
+#include "threads/vaddr.h"
+#include <string.h>
+#include <random.h>
 
 /* States in a thread's life cycle. */
 enum thread_status
@@ -93,6 +102,14 @@ struct thread
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
 
+   // when to release
+    int64_t release_ticks;
+   // for priority donation
+   /* int initial_priority;
+    struct lock *waiting_lock;
+    struct list donations;
+    struct list_elem donation_elem; */
+
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -138,5 +155,9 @@ int thread_get_nice (void);
 void thread_set_nice (int);
 int thread_get_recent_cpu (void);
 int thread_get_load_avg (void);
+bool thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
+void sort_ready_list_by_priority (struct thread *t);
+void donate_priority(void);
+
 
 #endif /* threads/thread.h */

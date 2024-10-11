@@ -57,9 +57,9 @@ static unsigned thread_ticks;   /* # of timer ticks since last yield. */
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "-o mlfqs". */
-bool thread_mlfqs;
+bool thread_mlfqs; 
 
-static void kernel_thread (thread_func *, void *aux);
+static void kernel_thread (thread_func *, void *aux); 
 
 static void idle (void *aux UNUSED);
 static struct thread *running_thread (void);
@@ -171,6 +171,8 @@ thread_create (const char *name, int priority,
   struct switch_entry_frame *ef;
   struct switch_threads_frame *sf;
   tid_t tid;
+  //int maxPriority = PRI_MIN;
+  //struct list_elem *e;
 
   ASSERT (function != NULL);
 
@@ -198,19 +200,8 @@ thread_create (const char *name, int priority,
   sf->eip = switch_entry;
   sf->ebp = 0;
 
-
-
-  if (t->priority > thread_get_priority) {
-    thread_unblock (t);
-  } else {
-    struct thread *t_old = thread_current ();
-    thread_unblock(t);
-    thread_yield();
-    thread_unblock(t_old);
-  }
-
-  
   /* Add to run queue. */
+  thread_unblock (t);
 
   return tid;
 }
@@ -281,15 +272,9 @@ thread_create_report(const char *name, int priority, thread_func *function, void
 
   /* Add to run queue. */
   thread_unblock (t);
-
+  
   return tid;
 }
-
-//thread_get_priority()
-//thread_name()
-//cur->status != "thread status"
-
-
 
 
 /* Puts the current thread to sleep.  It will not be scheduled
@@ -307,7 +292,6 @@ thread_block (void)
   thread_current ()->status = THREAD_BLOCKED;
   schedule ();
 }
-
 /* Transitions a blocked thread T to the ready-to-run state.
    This is an error if T is not blocked.  (Use thread_yield() to
    make the running thread ready.)
@@ -325,10 +309,31 @@ thread_unblock (struct thread *t)
 
   old_level = intr_disable ();
   ASSERT (t->status == THREAD_BLOCKED);
-  list_push_back (&ready_list, &t->elem);
+  
+  sort_ready_list_by_priority(t);
+  
   t->status = THREAD_READY;
   intr_set_level (old_level);
 }
+
+//compare
+bool
+thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
+{
+  const struct thread *thread_a = list_entry (a, struct thread, elem);
+  const struct thread *thread_b = list_entry (b, struct thread, elem);
+
+  /* Compare threads by priority (higher priority comes first). */
+  return thread_a->priority > thread_b->priority;
+}
+
+/* Sorts the ready_list by thread priority. */
+void
+sort_ready_list_by_priority (struct thread *t)
+{
+  list_insert_ordered(&ready_list, &t->elem, thread_priority_compare, 0);
+}
+
 
 /* Returns the name of the running thread. */
 const char *
@@ -396,7 +401,7 @@ thread_yield (void)
 
   old_level = intr_disable ();
   if (cur != idle_thread) 
-    list_push_back (&ready_list, &cur->elem);
+    sort_ready_list_by_priority(cur);
   cur->status = THREAD_READY;
   schedule ();
   intr_set_level (old_level);
@@ -424,6 +429,20 @@ void
 thread_set_priority (int new_priority) 
 {
   thread_current ()->priority = new_priority;
+  thread_yield();
+
+  // if current threads priority is higher than previous threads priority -> donate some priority
+
+  // 
+
+}
+
+// donate priority method
+void
+donate_priority(void) {
+  /*struct thread *ct = thread_current(); // get current thread
+  struct lock *cl = 
+*/
 }
 
 /* Returns the current thread's priority. */
@@ -551,6 +570,7 @@ init_thread (struct thread *t, const char *name, int priority)
   t->stack = (uint8_t *) t + PGSIZE;
   t->priority = priority;
   t->magic = THREAD_MAGIC;
+  t->release_ticks = 0;
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);
@@ -576,12 +596,13 @@ alloc_frame (struct thread *t, size_t size)
    will be in the run queue.)  If the run queue is empty, return
    idle_thread. */
 static struct thread *
-next_thread_to_run (void) 
+next_thread_to_run (void)
 {
-  if (list_empty (&ready_list))
+  if (list_empty (&ready_list)){ 
     return idle_thread;
-  else
+  } else { 
     return list_entry (list_pop_front (&ready_list), struct thread, elem);
+  }
 }
 
 /* Completes a thread switch by activating the new thread's page
