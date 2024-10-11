@@ -452,7 +452,7 @@ thread_set_priority (int new_priority)
 
   if (old_priority < ct->priority) {
     donate_priority();
-  }
+  }       //  If the thread's priority increased, donate some of its priority to other threads.
   if (new_priority < old_priority) {  //  if priority is decreased
     ct->priority = new_priority;    //   then set it to new priority
     if (ct->status == THREAD_READY) {   //   if thread is ready
