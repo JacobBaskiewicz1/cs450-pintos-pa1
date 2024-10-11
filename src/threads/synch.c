@@ -198,6 +198,32 @@ lock_init (struct lock *lock)
    interrupt handler.  This function may be called with
    interrupts disabled, but interrupts will be turned back on if
    we need to sleep. */
+
+void
+lock_acquire (struct lock *lock)
+{
+  ASSERT (lock != NULL);
+  ASSERT (!intr_context ());
+  ASSERT (!lock_held_by_current_thread (lock));
+
+  struct thread *ct = thread_current ();
+
+  enum intr_level old_level;
+  old_level = intr_disable();
+  
+  if (!(lock->holder == NULL)) {
+    ct->waiting_lock = lock;
+    list_insert_ordered(&lock->holder->donations, &ct->donation_list_elem, thread_priority_compare, NULL);
+ 
+  }
+ 
+  sema_down (&lock->semaphore);
+
+  lock->holder = thread_current ();
+  intr_set_level(old_level);
+}
+
+/*
 void
 lock_acquire (struct lock *lock)
 {
@@ -207,7 +233,7 @@ lock_acquire (struct lock *lock)
 
   sema_down (&lock->semaphore);
   lock->holder = thread_current ();
-}
+} */
 
 /* Tries to acquires LOCK and returns true if successful or false
    on failure.  The lock must not already be held by the current
@@ -223,9 +249,16 @@ lock_try_acquire (struct lock *lock)
   ASSERT (lock != NULL);
   ASSERT (!lock_held_by_current_thread (lock));
 
+  enum intr_level old_level;
+  old_level = intr_disable();
+
   success = sema_try_down (&lock->semaphore);
-  if (success)
+  if (success) {
+    thread_current()->waiting_lock = NULL;
     lock->holder = thread_current ();
+  }
+
+  intr_set_level(old_level);
   return success;
 }
 
@@ -233,7 +266,39 @@ lock_try_acquire (struct lock *lock)
 
    An interrupt handler cannot acquire a lock, so it does not
    make sense to try to release a lock within an interrupt
-   handler. */
+   handler. 
+  */
+void
+lock_release (struct lock *lock) 
+{
+  struct list_elem *e;
+  struct thread *ct = thread_current ();
+
+  ASSERT (lock != NULL);
+  ASSERT (lock_held_by_current_thread (lock));
+
+  enum intr_level old_level;
+  old_level = intr_disable();
+
+  lock->holder = NULL;
+  
+  // finds the item in the threads donation list that needs to be released and removes it
+  
+  for (e = list_begin(&ct->donations); e != list_end(&ct->donations); e = list_next(e)) {
+    
+    struct thread *tCt = list_entry(e, struct thread, donation_list_elem);
+    if (tCt->waiting_lock == lock) {
+      list_remove(e);
+      e = list_prev(e);
+    }
+  }
+  update_priority();
+
+  sema_up (&lock->semaphore);
+  intr_set_level(old_level);
+}
+
+/*
 void
 lock_release (struct lock *lock) 
 {
@@ -242,7 +307,7 @@ lock_release (struct lock *lock)
 
   lock->holder = NULL;
   sema_up (&lock->semaphore);
-}
+}*/
 
 /* Returns true if the current thread holds LOCK, false
    otherwise.  (Note that testing whether some other thread holds

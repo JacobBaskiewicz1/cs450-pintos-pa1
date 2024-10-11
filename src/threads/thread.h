@@ -95,6 +95,11 @@ struct thread
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
 
+    int init_priority;      
+    struct list donations;     
+    struct lock *waiting_lock;   
+    struct list_elem donation_list_elem;
+
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -143,5 +148,10 @@ int thread_get_load_avg (void);
 
 bool thread_priority_compare (const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
 void sort_ready_list_by_priority (struct thread *t);
+
+void donate_priority(void);
+void update_priority(void);
+void donate_nested_priority(struct thread *t);
+
 
 #endif /* threads/thread.h */
