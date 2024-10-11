@@ -68,9 +68,9 @@ sema_down (struct semaphore *sema)
   old_level = intr_disable ();
   while (sema->value == 0) 
     {
-      // list_push_back (&sema->waiters, &thread_current ()->elem);
+      list_push_back (&sema->waiters, &thread_current ()->elem);
       // insert ordered isntead of in the back
-      list_insert_ordered(&sema->waiters, &thread_current ()->elem, thread_priority_compare, NULL);
+      // list_insert_ordered(&sema->waiters, &thread_current ()->elem, thread_priority_compare, NULL);
       thread_block ();
     }
   sema->value--;
@@ -117,12 +117,12 @@ sema_up (struct semaphore *sema)
   old_level = intr_disable ();
   if (!list_empty (&sema->waiters)) {
     // sort sema waiting list
-    list_sort(&sema->waiters, thread_priority_compare, NULL);
+    list_sort(&sema->waiters, thread_priority_compare, NULL); //can use a list_remove instead of a pop
     thread_unblock (list_entry (list_pop_front (&sema->waiters), struct thread, elem));
   }
   sema->value++;
   intr_set_level (old_level);
-  thread_yield(); // for if the current thread has lower priority than the unblocked thread
+  //thread_yield(); // for if the current thread has lower priority than the unblocked thread
 }
 
 static void sema_test_helper (void *sema_);
@@ -206,22 +206,26 @@ lock_acquire (struct lock *lock)
   ASSERT (!intr_context ());
   ASSERT (!lock_held_by_current_thread (lock));
 
-  struct thread *ct = thread_current ();
-
   enum intr_level old_level;
   old_level = intr_disable();
-  
-  if (!(lock->holder == NULL)) {
+
+  while (lock->holder != NULL) {
+    struct thread *ct = thread_current ();
     ct->waiting_lock = lock;
     list_insert_ordered(&lock->holder->donations, &ct->donation_list_elem, thread_priority_compare, NULL);
- 
+    sema_down (&lock->semaphore);
+    update_priority();
+    // After waking up, re-check if the lock is available
+    if (lock->holder != NULL) {
+      continue;
+    }
   }
- 
-  sema_down (&lock->semaphore);
 
   lock->holder = thread_current ();
   intr_set_level(old_level);
 }
+ 
+  
 
 /*
 void
@@ -257,6 +261,12 @@ lock_try_acquire (struct lock *lock)
     thread_current()->waiting_lock = NULL;
     lock->holder = thread_current ();
   }
+
+  /*if (lock->holder == NULL){
+    lock->holder = thread_current();
+    success = true;
+  }
+  else { success = false; }*/
 
   intr_set_level(old_level);
   return success;

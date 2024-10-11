@@ -453,9 +453,15 @@ thread_set_priority (int new_priority)
   if (old_priority < ct->priority) {
     donate_priority();
   }
-  if (new_priority < old_priority) {
-    thread_yield(); 
-  }
+  if (new_priority < old_priority) {  //  if priority is decreased
+    ct->priority = new_priority;    //   then set it to new priority
+    if (ct->status == THREAD_READY) {   //   if thread is ready
+      list_remove(&ct->elem);   //     remove it from ready list
+      sort_ready_list_by_priority(ct);   //     and sort ready list
+    }
+    intr_set_level(old_level);   //   and restore interrupts
+    thread_yield();     //   and yield to other threads
+  } else
   intr_set_level(old_level);
 }
 
@@ -491,27 +497,41 @@ void
 update_priority(void) 
 {
   struct thread *ct = thread_current();
-
+  struct list_elem *e;
   // Reset to initial priority
-  ct->priority = ct->init_priority;
+  //ct->priority = ct->init_priority;
 
   // If there are no donations, return early
-  if (!list_empty(&ct->donations)) {
+  if (list_empty(&ct->donations)) {
+    return; }
+
+  int maxprio = ct->priority;
     // Find the highest donated priority
-    struct thread *max_donor = list_entry(list_front(&ct->donations), struct thread, donation_list_elem);
+  for (e=list_begin(&ct->donations); e !=list_end (&ct->donations); e = list_next (e)){
+   /* struct thread *max_donor = list_entry(list_front(&ct->donations), struct thread, donation_list_elem);
     if (max_donor->priority > ct->priority) {
-      ct->priority = max_donor->priority;
+      ct->priority = max_donor->priority;*/
+
+      struct thread *tct = list_entry (e, struct thread, donation_list_elem);
+      if (tct->priority > maxprio)
+        maxprio = tct->priority;
+    }
+     if (maxprio > ct->priority)
+    {
+      ct->priority = maxprio;
+      sort_ready_list_by_priority(ct);
+      thread_yield ();
     }
   }
 
   // Sort the ready list by priority to ensure proper scheduling
-  sort_ready_list_by_priority(ct);
+ /* sort_ready_list_by_priority(ct);
 
   // Yield if the current thread no longer has the highest priority
   if (!list_empty(&ready_list) && list_entry(list_front(&ready_list), struct thread, elem)->priority > ct->priority) {
     thread_yield();
   }
-}
+}*/
 
 void 
 donate_priority(void) {
