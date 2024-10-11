@@ -62,13 +62,15 @@ sema_down (struct semaphore *sema)
 {
   enum intr_level old_level;
 
-  ASSERT (sema != NULL);
+  ASSERT (sema != NULL); 
   ASSERT (!intr_context ());
 
   old_level = intr_disable ();
   while (sema->value == 0) 
     {
-      list_push_back (&sema->waiters, &thread_current ()->elem);
+      // list_push_back (&sema->waiters, &thread_current ()->elem);
+      // insert ordered isntead of in the back
+      list_insert_ordered(&sema->waiters, &thread_current ()->elem, thread_priority_compare, NULL);
       thread_block ();
     }
   sema->value--;
@@ -108,16 +110,19 @@ sema_try_down (struct semaphore *sema)
 void
 sema_up (struct semaphore *sema) 
 {
-  enum intr_level old_level;
+  enum intr_level old_level;  
 
   ASSERT (sema != NULL);
 
   old_level = intr_disable ();
-  if (!list_empty (&sema->waiters)) 
-    thread_unblock (list_entry (list_pop_front (&sema->waiters),
-                                struct thread, elem));
+  if (!list_empty (&sema->waiters)) {
+    // sort sema waiting list
+    list_sort(&sema->waiters, thread_priority_compare, NULL);
+    thread_unblock (list_entry (list_pop_front (&sema->waiters), struct thread, elem));
+  }
   sema->value++;
   intr_set_level (old_level);
+  thread_yield(); // for if the current thread has lower priority than the unblocked thread
 }
 
 static void sema_test_helper (void *sema_);
@@ -180,6 +185,10 @@ lock_init (struct lock *lock)
   lock->holder = NULL;
   sema_init (&lock->semaphore, 1);
 }
+
+
+
+
 
 /* Acquires LOCK, sleeping until it becomes available if
    necessary.  The lock must not already be held by the current
@@ -295,10 +304,31 @@ cond_wait (struct condition *cond, struct lock *lock)
   ASSERT (lock_held_by_current_thread (lock));
   
   sema_init (&waiter.semaphore, 0);
-  list_push_back (&cond->waiters, &waiter.elem);
+  // list_push_back (&cond->waiters, &waiter.elem);
+  list_insert_ordered(&cond->waiters, &waiter.elem, condvar_priority_compare, NULL);
   lock_release (lock);
   sema_down (&waiter.semaphore);
   lock_acquire (lock);
+}
+
+bool
+condvar_priority_compare(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED) 
+{
+  const struct semaphore_elem *semaA = list_entry(a, struct semaphore_elem, elem);
+  const struct semaphore_elem *semaB = list_entry(b, struct semaphore_elem, elem);
+
+  // if either list is empty
+  if (list_empty(&semaA->semaphore.waiters)) {
+    return false;
+  }
+  if (list_empty(&semaB->semaphore.waiters)) {
+    return true;
+  }
+
+  struct thread *threadA = list_entry(list_front(&semaA->semaphore.waiters), struct thread, elem);
+  struct thread *threadB = list_entry(list_front(&semaB->semaphore.waiters), struct thread, elem);
+
+  return threadA->priority > threadB->priority;
 }
 
 /* If any threads are waiting on COND (protected by LOCK), then
@@ -316,9 +346,10 @@ cond_signal (struct condition *cond, struct lock *lock UNUSED)
   ASSERT (!intr_context ());
   ASSERT (lock_held_by_current_thread (lock));
 
-  if (!list_empty (&cond->waiters)) 
-    sema_up (&list_entry (list_pop_front (&cond->waiters),
-                          struct semaphore_elem, elem)->semaphore);
+  if (!list_empty (&cond->waiters)) {
+    list_sort(&cond->waiters, condvar_priority_compare, NULL);
+    sema_up (&list_entry (list_pop_front (&cond->waiters), struct semaphore_elem, elem)->semaphore);
+  }
 }
 
 /* Wakes up all threads, if any, waiting on COND (protected by

@@ -35,6 +35,10 @@ static void real_time_delay (int64_t num, int32_t denom);
 // list for sleeping
 static struct list sleeping;
 
+static struct list ready_list;
+
+static struct list all_list;
+
 /* Sets up the timer to interrupt TIMER_FREQ times per second,
    and registers the corresponding interrupt. */
 void
@@ -44,6 +48,8 @@ timer_init (void)
   intr_register_ext (0x20, timer_interrupt, "8254 Timer");
   // initializes sleeping list
   list_init (&sleeping);
+  list_init (&ready_list);
+  list_init (&all_list);
 }
 
 /* Calibrates loops_per_tick, used to implement brief delays. */
