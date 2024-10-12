@@ -96,8 +96,8 @@ struct thread
     int init_priority;
     int depth;
     int num_donations;
-    struct lock *waiting_lock;    
-    
+    struct lock *waiting_lock;   
+    struct list locks_held; 
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */

@@ -438,10 +438,13 @@ thread_set_priority (int new_priority)
   struct thread *ct = thread_current();
   // set initial priority to new priority 
   ct->init_priority = new_priority;
-  if (ct->depth == 1) {
+  if (ct->num_donations == 0) {
        ct->priority = new_priority;
-       thread_yield();
+  } else {
+       recompute_priority(ct);
   }
+
+  thread_yield();
 }
 /*
 void 
@@ -660,10 +663,11 @@ init_thread (struct thread *t, const char *name, int priority)
   t->depth = 1;
   t->init_priority = priority;
   t->num_donations = 0;
-  
+
   old_level = intr_disable ();
   list_push_back(&all_list, &t->allelem);
   intr_set_level (old_level);
+  list_init (&t->locks_held);
 }
 
 /* Allocates a SIZE-byte frame at the top of thread T's stack and

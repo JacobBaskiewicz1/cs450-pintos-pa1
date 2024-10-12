@@ -235,6 +235,8 @@ lock_acquire (struct lock *lock)
   sema_down (&lock->semaphore);
   lock->holder = thread_current ();
   thread_current()->waiting_lock = NULL;
+
+  list_insert_ordered(&ct->locks_held, &lock->elem, thread_priority_compare, 0); 
 } 
  
   
@@ -299,7 +301,8 @@ lock_release (struct lock *lock)
   if (lock->donated){
        ct->num_donations -= 1;
        if (!list_empty(&locksema->waiters)) {
-            int highest = list_entry(list_front(&locksema->waiters),struct thread, elem)->priority;
+            struct thread *highest = list_entry(list_front(&locksema->waiters),struct thread, elem);
+	    ct->priority = highest->priority;
        } else {
             ct->priority = ct->init_priority;
        }
@@ -308,10 +311,30 @@ lock_release (struct lock *lock)
 
   if (ct->num_donations == 0) {
        ct->priority = ct->init_priority;
+  } else {
+       recompute_priority(ct);
   }
+
+  list_remove(&lock->elem);
  
   lock->holder = NULL;
   sema_up (&lock->semaphore);
+}
+
+void recompute_priority(struct thread *t) {
+     int max_prio = t->init_priority;
+
+     struct list_elem *e;
+     for (e = list_begin(&t->locks_held); e != list_end(&t->locks_held); e = list_next(e)) {
+          struct lock *l = list_entry(e, struct lock, elem);
+	  if (!list_empty(&l->semaphore.waiters)) {
+               struct thread *highest = list_entry(list_front(&l->semaphore.waiters), struct thread, elem);
+	       if (highest->priority > max_prio) {
+                    max_prio = highest->priority;
+	       }
+	  }
+     }
+     t->priority = max_prio;
 }
 
 /*
