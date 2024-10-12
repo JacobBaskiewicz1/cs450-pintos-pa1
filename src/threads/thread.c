@@ -172,8 +172,6 @@ thread_create (const char *name, int priority,
   struct switch_threads_frame *sf;
   tid_t tid;
 
-  enum intr_level old_level;
-
   ASSERT (function != NULL);
 
   /* Allocate thread. */
@@ -184,8 +182,6 @@ thread_create (const char *name, int priority,
   /* Initialize thread. */
   init_thread (t, name, priority);
   tid = t->tid = allocate_tid ();
-
-  old_level = intr_disable();
 
   /* Stack frame for kernel_thread(). */
   kf = alloc_frame (t, sizeof *kf);
@@ -201,8 +197,6 @@ thread_create (const char *name, int priority,
   sf = alloc_frame (t, sizeof *sf);
   sf->eip = switch_entry;
   sf->ebp = 0;
-
-  intr_set_level(old_level);
 
   thread_unblock(t);
   // if the new thread has a higher priority than current running thread, yield it
@@ -233,8 +227,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   struct switch_threads_frame *sf;
   tid_t tid;
 
-  enum intr_level old_level;
-
   ASSERT (function != NULL);
 
   /* Allocate thread. */
@@ -261,8 +253,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
     }
   printf("number of threads: %d\n",count);
   printf("thread with lowest priority: %s\n",threadName);
-  
-  old_level = intr_disable();
 
   /* Stack frame for kernel_thread(). */
   kf = alloc_frame (t, sizeof *kf);
@@ -278,8 +268,6 @@ thread_create_report(const char *name, int priority, thread_func *function, void
   sf = alloc_frame (t, sizeof *sf);
   sf->eip = switch_entry;
   sf->ebp = 0;
-
-  intr_set_level(old_level);
 
   /* Add to run queue. */
   thread_unblock (t);
@@ -345,6 +333,11 @@ void
 sort_ready_list_by_priority (struct thread *t)
 {
   list_insert_ordered(&ready_list, &t->elem, thread_priority_compare, 0);
+}
+
+void
+sort_ready_list(void) {
+  list_sort(&ready_list, thread_priority_compare, 0);
 }
 
 
@@ -442,29 +435,15 @@ thread_foreach (thread_action_func *func, void *aux)
 void
 thread_set_priority (int new_priority) 
 {
-  enum intr_level old_level;
   struct thread *ct = thread_current();
-  int old_priority = ct->priority;
-  old_level = intr_disable();
-
+  // set initial priority to new priority 
   ct->init_priority = new_priority;
-  update_priority();
-
-  if (old_priority < ct->priority) {
-    donate_priority();
-  }       //  If the thread's priority increased, donate some of its priority to other threads.
-  if (new_priority < old_priority) {  //  if priority is decreased
-    ct->priority = new_priority;    //   then set it to new priority
-    if (ct->status == THREAD_READY) {   //   if thread is ready
-      list_remove(&ct->elem);   //     remove it from ready list
-      sort_ready_list_by_priority(ct);   //     and sort ready list
-    }
-    intr_set_level(old_level);   //   and restore interrupts
-    thread_yield();     //   and yield to other threads
-  } else
-  intr_set_level(old_level);
+  if (ct->depth == 1) {
+       ct->priority = new_priority;
+       thread_yield();
+  }
 }
-
+/*
 void 
 donate_nested_priority(struct thread *t) {
 
@@ -491,41 +470,27 @@ donate_nested_priority(struct thread *t) {
     t = holder;
     depth++;
   }
+}*/
+
+/*
+void
+update_priority(struct thread *t) 
+{
+  int highest = t->init_priority;
+  struct list_elem *e;
+  // find highest priority in donation list
+  for (e = list_begin(&t->donations); e != list_end(&t->donations); e = list_next(e)) {
+       struct thread *don = list_entry (e, struct thread, donation_list_elem);
+       if (don->priority > highest) {
+            highest = don->priority;
+       }
+  }
+  // set threads priority to highest prio
+  t->priority = highest;
 }
 
-void
-update_priority(void) 
-{
-  struct thread *ct = thread_current();
-  struct list_elem *e;
-  // Reset to initial priority
-  //ct->priority = ct->init_priority;
-
-  // If there are no donations, return early
-  if (list_empty(&ct->donations)) {
-    return; }
-
-  int maxprio = ct->priority;
-    // Find the highest donated priority
-  for (e=list_begin(&ct->donations); e !=list_end (&ct->donations); e = list_next (e)){
-   /* struct thread *max_donor = list_entry(list_front(&ct->donations), struct thread, donation_list_elem);
-    if (max_donor->priority > ct->priority) {
-      ct->priority = max_donor->priority;*/
-
-      struct thread *tct = list_entry (e, struct thread, donation_list_elem);
-      if (tct->priority > maxprio)
-        maxprio = tct->priority;
-    }
-     if (maxprio > ct->priority)
-    {
-      ct->priority = maxprio;
-      sort_ready_list_by_priority(ct);
-      thread_yield ();
-    }
-  }
-
   // Sort the ready list by priority to ensure proper scheduling
- /* sort_ready_list_by_priority(ct);
+ / sort_ready_list_by_priority(ct);
 
   // Yield if the current thread no longer has the highest priority
   if (!list_empty(&ready_list) && list_entry(list_front(&ready_list), struct thread, elem)->priority > ct->priority) {
@@ -533,9 +498,10 @@ update_priority(void)
   }
 }*/
 
+/*
 void 
 donate_priority(void) {
- /* struct thread *ct = thread_current();
+ * struct thread *ct = thread_current();
   struct list_elem *e = list_begin(&ct->donations);
   while (e != list_end(&ct->donations)) {
     struct thread *t = list_entry(e, struct thread, donation_list_elem);
@@ -544,7 +510,7 @@ donate_priority(void) {
       break;
     }
     e = list_next(e);
-  } */
+  } 
 
   struct thread *ct = thread_current();
 
@@ -562,7 +528,7 @@ donate_priority(void) {
     e = list_next(e);
   }
 }
-
+*/
 /* Returns the current thread's priority. */
 int
 thread_get_priority (void) 
@@ -676,6 +642,8 @@ is_thread (struct thread *t)
 static void
 init_thread (struct thread *t, const char *name, int priority)
 {
+  enum intr_level old_level;
+
   ASSERT (t != NULL);
   ASSERT (PRI_MIN <= priority && priority <= PRI_MAX);
   ASSERT (name != NULL);
@@ -689,10 +657,13 @@ init_thread (struct thread *t, const char *name, int priority)
   t->release_ticks = 0;
 
   t->waiting_lock = NULL;
-  list_init(&t->donations);
+  t->depth = 1;
   t->init_priority = priority;
-
+  t->num_donations = 0;
+  
+  old_level = intr_disable ();
   list_push_back(&all_list, &t->allelem);
+  intr_set_level (old_level);
 }
 
 /* Allocates a SIZE-byte frame at the top of thread T's stack and

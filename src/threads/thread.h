@@ -4,7 +4,6 @@
 #include <debug.h>
 #include <list.h>
 #include <stdint.h>
-#include "threads/synch.h"
 
 /* States in a thread's life cycle. */
 enum thread_status
@@ -94,11 +93,11 @@ struct thread
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
-
-    int init_priority;      
-    struct list donations;     
-    struct lock *waiting_lock;   
-    struct list_elem donation_list_elem;
+    int init_priority;
+    int depth;
+    int num_donations;
+    struct lock *waiting_lock;    
+    
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -150,8 +149,8 @@ bool thread_priority_compare (const struct list_elem *a, const struct list_elem 
 void sort_ready_list_by_priority (struct thread *t);
 
 void donate_priority(void);
-void update_priority(void);
+void update_priority(struct thread *t);
 void donate_nested_priority(struct thread *t);
-
+void sort_ready_list(void);
 
 #endif /* threads/thread.h */
