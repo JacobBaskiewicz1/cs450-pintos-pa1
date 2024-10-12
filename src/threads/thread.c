@@ -438,12 +438,7 @@ thread_set_priority (int new_priority)
   struct thread *ct = thread_current();
   // set initial priority to new priority 
   ct->init_priority = new_priority;
-  if (ct->num_donations == 0) {
-       ct->priority = new_priority;
-  } else {
-       recompute_priority(ct);
-  }
-
+  recompute_priority(ct);
   thread_yield();
 }
 /*

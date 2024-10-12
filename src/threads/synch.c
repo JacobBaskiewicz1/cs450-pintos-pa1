@@ -207,7 +207,6 @@ lock_acquire (struct lock *lock)
   ASSERT (lock != NULL);
   ASSERT (!intr_context ());
   ASSERT (!lock_held_by_current_thread (lock));
-  int count = 0;
   struct thread *ct = thread_current();
 
   if (lock->holder != NULL) { // if holder exists
@@ -215,12 +214,11 @@ lock_acquire (struct lock *lock)
        if (lock->holder->priority < ct->priority) { // priority is less than current threads priority donate 
             lock->holder->priority = ct->priority;
 
-	    while (holder->waiting_lock != NULL && count < 8) { // nested donations
+	    while (holder->waiting_lock != NULL) { // nested donations
                  if (holder->waiting_lock->holder != NULL && holder->waiting_lock->holder->priority < ct->priority) {
                       holder->waiting_lock->holder->priority = ct->priority;
 		 }
 		 holder = holder->waiting_lock->holder;
-		 count++;
 	    }
 
 	    if (!lock->donated) { // if is false 
@@ -230,9 +228,11 @@ lock_acquire (struct lock *lock)
        }
        sort_ready_list(); // sort ready list
   }
-
+  
+  ct->waiting_lock = lock;
   // release sema change holder and waiting lock
   sema_down (&lock->semaphore);
+
   lock->holder = thread_current ();
   thread_current()->waiting_lock = NULL;
 
@@ -289,34 +289,20 @@ lock_try_acquire (struct lock *lock)
 void
 lock_release (struct lock *lock) 
 {
-  struct list_elem *e;
   struct thread *ct = thread_current ();
 
   ASSERT (lock != NULL);
   ASSERT (lock_held_by_current_thread (lock));
   
-  struct semaphore *locksema = &lock->semaphore;
-  list_sort(&locksema->waiters, thread_priority_compare, 0);
+  list_remove(&lock->elem);
 
-  if (lock->donated){
+  if (lock->donated) {
        ct->num_donations -= 1;
-       if (!list_empty(&locksema->waiters)) {
-            struct thread *highest = list_entry(list_front(&locksema->waiters),struct thread, elem);
-	    ct->priority = highest->priority;
-       } else {
-            ct->priority = ct->init_priority;
-       }
        lock->donated = false;
   }
 
-  if (ct->num_donations == 0) {
-       ct->priority = ct->init_priority;
-  } else {
-       recompute_priority(ct);
-  }
-
-  list_remove(&lock->elem);
- 
+  recompute_priority(ct);
+  
   lock->holder = NULL;
   sema_up (&lock->semaphore);
 }
