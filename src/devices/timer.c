@@ -128,12 +128,12 @@ timer_sleep (int64_t ticks)
   struct thread *t = thread_current();
   t->release_ticks = remaining_ticks; 
 
+  sort_timer_list_by_time(t);
+
   // blocks the thread and turns off interrupts temporarily
-  enum intr_level old_level;
-  old_level = intr_disable ();
+  enum intr_level old_level = intr_disable ();
   
   // order sleeping list by when to release
-  sort_timer_list_by_time(t);
 
   thread_block();
   intr_set_level (old_level);
