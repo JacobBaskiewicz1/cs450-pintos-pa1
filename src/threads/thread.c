@@ -57,9 +57,9 @@ static unsigned thread_ticks;   /* # of timer ticks since last yield. */
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "-o mlfqs". */
-bool thread_mlfqs;
+bool thread_mlfqs; 
 
-static void kernel_thread (thread_func *, void *aux);
+static void kernel_thread (thread_func *, void *aux); 
 
 static void idle (void *aux UNUSED);
 static struct thread *running_thread (void);
@@ -198,12 +198,9 @@ thread_create (const char *name, int priority,
   sf->eip = switch_entry;
   sf->ebp = 0;
 
-  thread_unblock(t);
-  // if the new thread has a higher priority than current running thread, yield it
-  if (t->priority > thread_get_priority()) {
-    thread_yield();
-  }
-  
+  /* Add to run queue. */
+  thread_unblock (t);
+
   return tid;
 }
 
@@ -309,7 +306,6 @@ thread_unblock (struct thread *t)
 
   old_level = intr_disable ();
   ASSERT (t->status == THREAD_BLOCKED);
-  //list_push_back (&ready_list, &t->elem);
   
   sort_ready_list_by_priority(t);
   
@@ -407,7 +403,6 @@ thread_yield (void)
 
   old_level = intr_disable ();
   if (cur != idle_thread) 
-    //list_push_back (&ready_list, &cur->elem);
     sort_ready_list_by_priority(cur);
   cur->status = THREAD_READY;
   schedule ();
@@ -440,6 +435,19 @@ thread_set_priority (int new_priority)
   ct->init_priority = new_priority;
   recompute_priority(ct);
   thread_yield();
+
+  // if current threads priority is higher than previous threads priority -> donate some priority
+
+  // 
+
+}
+
+// donate priority method
+void
+donate_priority(void) {
+  /*struct thread *ct = thread_current(); // get current thread
+  struct lock *cl = 
+*/
 }
 /*
 void 
@@ -684,12 +692,13 @@ alloc_frame (struct thread *t, size_t size)
    will be in the run queue.)  If the run queue is empty, return
    idle_thread. */
 static struct thread *
-next_thread_to_run (void) 
+next_thread_to_run (void)
 {
-  if (list_empty (&ready_list))
+  if (list_empty (&ready_list)){ 
     return idle_thread;
-  else
+  } else { 
     return list_entry (list_pop_front (&ready_list), struct thread, elem);
+  }
 }
 
 /* Completes a thread switch by activating the new thread's page

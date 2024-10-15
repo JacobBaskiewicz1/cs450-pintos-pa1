@@ -12,11 +12,11 @@
 void timer_init (void);
 void timer_calibrate (void);
 
-int64_t timer_ticks (void);
+int64_t timer_ticks (void); 
 int64_t timer_elapsed (int64_t);
 
 /* Sleep and yield the CPU to other threads. */
-
+ 
 bool timer_compare_time(const struct list_elem *, const struct list_elem *, void *);
 
 void timer_sleep (int64_t ticks);
